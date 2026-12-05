@@ -82,7 +82,7 @@
       <div class="layer"><input type="radio" name="bstyle" id="b_fuzzy" value="fuzzy" checked><label for="b_fuzzy">Fuzzy (blurred)</label></div>
       <div class="layer"><input type="radio" name="bstyle" id="b_sharp" value="sharp"><label for="b_sharp">Sharp lines</label></div>
     </div>
-    <div class="slider" id="fuzzWrap"><label for="fuzz">Blur width: about <span id="fuzzv">40</span> km</label><input type="range" id="fuzz" min="10" max="150" step="10" value="40"></div>
+    <div class="slider" id="fuzzWrap"><label for="fuzz">Blur width: about <span id="fuzzv">80</span> km</label><input type="range" id="fuzz" min="20" max="200" step="10" value="80"></div>
     <p class="note">Locations are approximate and, in the words of the researcher who plotted them, highly speculative. The areas are generated around each location. They are not historical borders.</p>
     <h2><label for="basemapSel">Basemap</label></h2>
     <select id="basemapSel"></select>
@@ -142,14 +142,14 @@
 <script type="module">
 /* Versions: app + one version per layer ("model"). Bump a layer's version when
    its data or data handling changes, and the app version every release. */
-const APP_VERSION = '1.1.1-lab';
+const APP_VERSION = '1.1.2-lab';
 const SDK_VERSION = '5.1';
 const DATA = 'data/mahabharata-kingdoms/';
 const LAYERS = {
   areas:  { title:'Kingdom areas (generated)',  v:'1.0', file:'kingdom_areas.geojson',     what:'100 Voronoi cells around the kingdom locations, clipped to land and the source map extent, capped at 400 km; geodesic area in km²; side in the war' },
   points: { title:'Kingdom locations',          v:'1.0', file:'kingdom_locations.geojson', what:'100 points at the kingdom names on the source map, with category and side in the war' },
   search: { title:'Search bar',                 v:'1.1', file:'', what:'Finds kingdoms by name (also the name as written on the source map), then modern places from the Esri World Geocoder so you can see which kingdom area a place falls in. v1.1: kingdoms are listed first, and place search is limited to South and Central Asia' },
-  fuzzy:  { title:'Fuzzy borders (display)',    v:'1.1', file:'', what:'Blurs the kingdom areas by a set distance on the ground (default about 40 km) at every zoom level, so neighbouring areas fade into each other. v1.1: adds soft, blurred dividing lines so kingdoms on the same side stay distinct, and a minimum blur so the effect shows when zoomed out. Display only: the data and areas are unchanged' },
+  fuzzy:  { title:'Fuzzy borders (display)',    v:'1.2', file:'', what:'Blurs the kingdom areas by a set distance on the ground (default about 80 km) at every zoom level, so neighbouring areas fade into each other. v1.1: soft dividing lines so kingdoms on the same side stay distinct; minimum blur when zoomed out. v1.2: lighter, more blurred dividing lines and a stronger default (80 km, slider 20-200 km), because at 40 km with darker lines the borders still looked definite. Display only: the data and areas are unchanged' },
   source: { title:'Source map (Epic India)',    v:'1.0', file:'epic-india-source-map-3857.jpg', what:'Jijith Nadumuri Ravi\'s map, georeferenced with a 2nd-order polynomial fitted to the Natural Earth coastline, resampled to Web Mercator' },
 };
 // Okabe-Ito colours: distinguishable with the common forms of colour blindness.
@@ -244,7 +244,7 @@ async function start() {
     const steps = [];
     for (let z = 3; z <= 12; z++) {
       const mPerPx = 156543.034 / 2 ** z * COSLAT;
-      const px = Math.min(80, Math.max(2.5, (km * 1000) / mPerPx / 2)); // CSS blur radius is about half the visible fade width
+      const px = Math.min(80, Math.max(3, (km * 1000) / mPerPx / 2)); // CSS blur radius is about half the visible fade width
       steps.push({ scale: 591657527.591555 / 2 ** z, value: `blur(${px.toFixed(1)}px)` });
     }
     return steps;
@@ -252,7 +252,7 @@ async function start() {
   // Dividing lines: a lighter blur, so the line stays visible but has no hard edge
   const lineEffect = km => blurEffect(km).map(st => {
     const px = parseFloat(st.value.slice(5));
-    return { scale: st.scale, value: `blur(${Math.min(4, Math.max(1.2, px * 0.35)).toFixed(1)}px)` };
+    return { scale: st.scale, value: `blur(${Math.min(8, Math.max(2.5, px * 0.5)).toFixed(1)}px)` };
   });
   const sourceLayer = new MediaLayer({
     title: LAYERS.source.title, opacity: 1, visible: true,
@@ -269,14 +269,14 @@ async function start() {
     popupTemplate: pt('points', '{name} (location)', ['map_label','category','side','side_basis','note']) });
   // Soft dividing lines between kingdoms (fuzzy mode only)
   const borders = new GeoJSONLayer({ url:DATA + LAYERS.areas.file, title:'Kingdom dividing lines', listMode:'hide', popupEnabled:false,
-    renderer:{ type:'simple', symbol:{ type:'simple-fill', color:[0,0,0,0], outline:{ color:[45,45,45,0.55], width:2.2 } } } });
+    renderer:{ type:'simple', symbol:{ type:'simple-fill', color:[0,0,0,0], outline:{ color:[60,60,60,0.35], width:3 } } } });
   // Names in their own layer, so the blur does not touch them
   const names = new GeoJSONLayer({ url:DATA + LAYERS.points.file, title:'Kingdom names', outFields:['name'], listMode:'hide', popupEnabled:false,
     renderer:{ type:'simple', symbol:{ type:'simple-marker', size:0, color:[0,0,0,0], outline:null } },
     labelsVisible:true,
     labelingInfo:[{ labelExpressionInfo:{ expression:'$feature.name' }, labelPlacement:'above-center', minScale:30000000,
       symbol:{ type:'text', color:'#1d232a', ...halo, font:{ family:'Noto Sans', size:9, weight:'bold' } } }] });
-  areas.effect = blurEffect(40);
+  areas.effect = blurEffect(80);
   mapEl.map.addMany([sourceLayer, areas, borders, points, names]);
   const L = { source:sourceLayer, areas, points };
 
