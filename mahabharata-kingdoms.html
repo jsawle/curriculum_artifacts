@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kingdoms of the Mahabharata – Layer Viewer</title>
+<meta name="description" content="Approximate locations of the kingdoms named in the Mahabharata, generated areas around them, and the side each took in the Kurukshetra war, on ArcGIS." />
+<link rel="icon" href="data:," />
+<script type="module" src="https://js.arcgis.com/5.1/"></script>
+<style>
+  /* Light panel beside the map. Text colours meet WCAG AA on white. */
+  :root { --ink:#1d232a; --muted:#4a545e; --line:#d5dbe0; --accent:#0a5fa8; --head:#14324a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  .skip { position:absolute; left:-999px; top:0; background:#fff; padding:8px; z-index:3000; }
+  .skip:focus { left:8px; }
+  header { height:52px; display:flex; align-items:center; gap:10px; padding:0 12px; background:var(--head); color:#fff; }
+  header h1 { font-size:16px; margin:0; font-weight:600; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  header .ver { font-size:12px; opacity:.9; }
+  header button { background:#fff; color:var(--head); border:0; border-radius:6px; padding:6px 10px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+  #wrap { position:absolute; top:52px; bottom:0; left:0; right:0; display:flex; }
+  #panel { width:340px; flex:none; overflow:auto; background:#fff; border-right:1px solid var(--line); padding:12px 14px 60px; }
+  #mapwrap { flex:1; position:relative; min-width:0; }
+  arcgis-map { width:100%; height:100%; display:block; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:16px 0 6px; }
+  h2:first-child { margin-top:0; }
+  .layer { display:flex; align-items:center; gap:8px; padding:5px 4px; border-radius:6px; }
+  .layer:hover { background:#f2f5f7; }
+  .layer input[type=checkbox] { width:18px; height:18px; margin:0; accent-color:var(--accent); flex:none; }
+  .layer label { flex:1; display:flex; align-items:center; gap:8px; cursor:pointer; }
+  .sw { width:26px; height:16px; flex:none; }
+  .badge { font-size:11px; background:#e7eef4; color:#1d3b55; border-radius:10px; padding:1px 7px; white-space:nowrap; }
+  .count { font-size:12px; color:var(--muted); }
+  .sub { margin:0 0 6px 30px; font-size:14px; }
+  .sub .layer { padding:3px 4px; }
+  .slider { margin:2px 0 8px 30px; font-size:13px; }
+  .slider input { width:100%; accent-color:var(--accent); }
+  .note { font-size:13px; color:var(--muted); margin:6px 0; }
+  select, input[type=search] { width:100%; padding:7px 9px; border:1px solid #8b97a2; border-radius:6px; font:inherit; background:#fff; }
+  details { border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin-top:12px; }
+  summary { cursor:pointer; font-weight:600; }
+  .list { max-height:300px; overflow:auto; margin-top:6px; }
+  .list button { display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid #eef1f3; padding:6px 2px; font:inherit; font-size:14px; color:var(--ink); cursor:pointer; }
+  .list button:hover { background:#f2f5f7; }
+  .list small { color:var(--muted); }
+  :focus-visible { outline:3px solid #f5a623; outline-offset:2px; }
+  #credit { position:absolute; right:10px; bottom:30px; z-index:10; background:rgba(255,255,255,.95); border:1px solid var(--line); border-radius:6px; padding:4px 9px; font-size:12px; font-weight:600; color:#333; }
+  #status { position:absolute; left:50%; top:40%; transform:translate(-50%,-50%); z-index:20; background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 18px; max-width:min(440px,90%); box-shadow:0 6px 24px rgba(0,0,0,.18); }
+  #status[hidden] { display:none; }
+  dialog { max-width:760px; width:calc(100% - 24px); border:0; border-radius:10px; padding:0; box-shadow:0 10px 40px rgba(0,0,0,.35); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  .dlg { padding:18px 20px; max-height:82vh; overflow:auto; }
+  .dlg h2 { font-size:18px; text-transform:none; letter-spacing:0; color:var(--ink); margin-top:0; }
+  .dlg h3 { font-size:15px; margin:16px 0 6px; }
+  .dlg table { border-collapse:collapse; width:100%; font-size:14px; }
+  .dlg th, .dlg td { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; vertical-align:top; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 12px; font:inherit; font-weight:600; cursor:pointer; float:right; }
+  #togglePanel { display:none; }
+  @media (max-width:760px) {
+    #panel { position:absolute; z-index:30; left:0; right:0; bottom:0; width:auto; max-height:60%; border-right:0; border-top:1px solid var(--line); box-shadow:0 -4px 18px rgba(0,0,0,.18); border-radius:12px 12px 0 0; padding-bottom:20px; }
+    #panel[hidden] { display:none; }
+    #togglePanel { display:inline-block; }
+    header .ver { display:none; }
+    #credit { bottom:auto; top:10px; right:10px; left:auto; }
+  }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<a class="skip" href="#panel">Skip to layer controls</a>
+<header>
+  <h1>Kingdoms of the Mahabharata</h1>
+  <span class="ver" id="verTop"></span>
+  <button id="togglePanel" aria-controls="panel" aria-expanded="true">Layers</button>
+  <button id="aboutBtn" aria-haspopup="dialog">About &amp; versions</button>
+</header>
+<div id="wrap">
+  <aside id="panel" aria-label="Layers and kingdoms">
+    <h2 id="lh">Layers</h2>
+    <div id="layers" role="group" aria-labelledby="lh"></div>
+    <p class="note">Locations are approximate and, in the words of the researcher who plotted them, highly speculative. The areas are generated around each location. They are not historical borders.</p>
+    <h2><label for="basemapSel">Basemap</label></h2>
+    <select id="basemapSel"></select>
+    <details>
+      <summary>Find a kingdom</summary>
+      <label for="q" class="sr">Search kingdoms</label>
+      <input id="q" type="search" placeholder="Search kingdoms, e.g. Magadha" autocomplete="off" />
+      <div class="list" id="klist"></div>
+    </details>
+  </aside>
+  <main id="mapwrap" aria-label="Map of the kingdoms named in the Mahabharata, coloured by the side each took in the Kurukshetra war. Every kingdom is also listed in Find a kingdom in the panel.">
+    <arcgis-map>
+      <arcgis-zoom slot="top-left"></arcgis-zoom>
+      <arcgis-home slot="top-left"></arcgis-home>
+      <arcgis-scale-bar slot="bottom-left" unit="dual"></arcgis-scale-bar>
+    </arcgis-map>
+    <div id="credit">Created by Jason Sawle</div>
+    <div id="status" role="status" aria-live="polite">Loading the map…</div>
+  </main>
+</div>
+
+<dialog id="about" aria-labelledby="abouth">
+  <div class="dlg">
+    <button class="btn" id="closeAbout">Close</button>
+    <h2 id="abouth">About &amp; versions</h2>
+    <p>This viewer shows the kingdoms named in the Mahabharata, the side each took in the Kurukshetra war, and the map the locations come from. It is a test of turning a map image with no georeferencing into GIS layers.</p>
+    <h3>Versions</h3>
+    <table id="vertable"><thead><tr><th scope="col">Part</th><th scope="col">Version</th><th scope="col">What it is</th></tr></thead><tbody></tbody></table>
+    <h3>How the layers were made</h3>
+    <ul>
+      <li><b>Georeferencing.</b> The source map was fitted to the Natural Earth coastline with a 2nd-order polynomial, by matching its land and sea to the real coastline. Three lakes (Siling Co, Nam Co and Kayrakkum) were added as control points for the north. They fit to within about 0.13° (about 14 km). The rivers drawn on the source map differ from the real rivers by up to about 1° in places. That comes from the source map's drafting, not from the fit.</li>
+      <li><b>Kingdom locations.</b> One point at the centre of each kingdom name on the source map (100 names). Dwaraka sits in the sea because that is where its name is placed.</li>
+      <li><b>Kingdom areas.</b> Voronoi cells: every place is given to the nearest kingdom location. The cells are clipped to land and to the source map's extent, and capped at 400 km from each location so that remote cells do not spread across Tibet and Central Asia. The cap is a choice made for this map and changes the areas. Areas are geodesic (km²) and only describe these cells.</li>
+      <li><b>Side in the war</b> follows Jijith Nadumuri Ravi (2020). 38 kingdoms are named there. 53 more are covered only by his general statement that almost all other kingdoms sided with the Kauravas; the popup says so under “Basis for side”. 9 are not covered: the two Kurus (home of both parties) and the mythical peoples apart from the rakshasas.</li>
+    </ul>
+    <h3>Known limitations</h3>
+    <ul>
+      <li>The locations are one researcher's estimates and are highly uncertain, especially the foreign kingdoms and the mythical peoples (devas, yakshas, gandharvas and others).</li>
+      <li>Kingdoms had no fixed borders that can be mapped. The cells only show which kingdom location is nearest.</li>
+      <li>Several kingdoms were split, with parts fighting on each side. “Both” marks these.</li>
+    </ul>
+    <h3>Sources</h3>
+    <ul>
+      <li>Source map and kingdom locations: Jijith Nadumuri Ravi, “Epic India” kingdom map (2004), AncientVoice, licence CC BY-SA 3.0. The derived layers here are shared under the same licence.</li>
+      <li>Sides in the war: Jijith Nadumuri Ravi, “The Geographical Data in the Mahābhārata Part III”, Indica Today, 4 December 2020.</li>
+      <li>Coastline used for georeferencing and clipping: Natural Earth 10m land and lakes (public domain).</li>
+      <li>Basemaps: Esri World Terrain Base, World Physical Map and World Imagery.</li>
+    </ul>
+    <h3>Web addresses this page needs</h3>
+    <p>For school web filters: <b>js.arcgis.com</b> (ArcGIS Maps SDK), <b>services.arcgisonline.com</b> and <b>server.arcgisonline.com</b> (basemaps), <b>static.arcgis.com</b> (label fonts), and <b>jsawle.github.io</b> (this page and its data).</p>
+    <p>Data files: <code>data/mahabharata-kingdoms/</code> in the curriculum_artifacts repository (GeoJSON, WGS84). The scripts that made them are in <code>scripts/mahabharata-kingdoms/</code>.</p>
+  </div>
+</dialog>
+
+<script type="module">
+/* Versions: app + one version per layer ("model"). Bump a layer's version when
+   its data or data handling changes, and the app version every release. */
+const APP_VERSION = '1.0.0';
+const SDK_VERSION = '5.1';
+const DATA = 'data/mahabharata-kingdoms/';
+const LAYERS = {
+  areas:  { title:'Kingdom areas (generated)',  v:'1.0', file:'kingdom_areas.geojson',     what:'100 Voronoi cells around the kingdom locations, clipped to land and the source map extent, capped at 400 km; geodesic area in km²; side in the war' },
+  points: { title:'Kingdom locations',          v:'1.0', file:'kingdom_locations.geojson', what:'100 points at the kingdom names on the source map, with category and side in the war' },
+  source: { title:'Source map (Epic India)',    v:'1.0', file:'epic-india-source-map-3857.jpg', what:'Jijith Nadumuri Ravi\'s map, georeferenced with a 2nd-order polynomial fitted to the Natural Earth coastline, resampled to Web Mercator' },
+};
+// Okabe-Ito colours: distinguishable with the common forms of colour blindness.
+const SIDES = [
+  { v:'Kauravas',   c:[213,94,0] },
+  { v:'Pandavas',   c:[0,158,115] },
+  { v:'Both',       c:[240,228,66] },
+  { v:'Neither',    c:[86,180,233] },
+  { v:'Not stated', c:[187,187,187] },
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('verTop').textContent = `App v${APP_VERSION}`;
+
+// Versions table (filled straight away so it works even if the map fails)
+$('vertable').querySelector('tbody').innerHTML =
+  `<tr><th scope="row">Layer viewer (app)</th><td>v${APP_VERSION}</td><td>Whole app. Changes with every release. ArcGIS Maps SDK for JavaScript ${SDK_VERSION}.</td></tr>` +
+  Object.values(LAYERS).map(l => `<tr><th scope="row">${esc(l.title)}</th><td>v${l.v}</td><td>${esc(l.what)}</td></tr>`).join('');
+const dlg = $('about');
+$('aboutBtn').addEventListener('click', () => { try { dlg.showModal(); } catch { dlg.setAttribute('open',''); } });
+$('closeAbout').addEventListener('click', () => dlg.close());
+
+// Mobile: layers panel as a bottom sheet
+const panel = $('panel'), tb = $('togglePanel');
+function togglePanel(show) { if (show === undefined) show = panel.hidden; panel.hidden = !show; tb.setAttribute('aria-expanded', String(show)); }
+tb.addEventListener('click', () => togglePanel());
+if (innerWidth <= 760) togglePanel(false);
+
+function status(msg) { const s = $('status'); if (!msg) { s.hidden = true; return; } s.hidden = false; s.innerHTML = msg; }
+
+async function start() {
+  const t0 = performance.now();
+  while (!globalThis.$arcgis?.import) {
+    if (performance.now() - t0 > 30000) throw new Error('The ArcGIS Maps SDK did not load');
+    await new Promise(r => setTimeout(r, 40));
+  }
+  const [GeoJSONLayer, Basemap, TileLayer, Extent, MediaLayer, ImageElement, ExtentAndRotationGeoreference] = await $arcgis.import([
+    '@arcgis/core/layers/GeoJSONLayer.js', '@arcgis/core/Basemap.js',
+    '@arcgis/core/layers/TileLayer.js', '@arcgis/core/geometry/Extent.js',
+    '@arcgis/core/layers/MediaLayer.js', '@arcgis/core/layers/support/ImageElement.js',
+    '@arcgis/core/layers/support/ExtentAndRotationGeoreference.js',
+  ]);
+
+  const BASEMAPS = [
+    // maxZoom: the deepest zoom each basemap has tiles for everywhere in this area
+    { id:'terrain', title:'Terrain, no labels (default)', maxZoom:9, url:'https://services.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer' },
+    { id:'physical', title:'Physical map, no labels', maxZoom:8, url:'https://services.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer' },
+    { id:'imagery', title:'Satellite imagery', maxZoom:12, url:'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer' },
+  ];
+  const basemaps = Object.fromEntries(BASEMAPS.map(b => [b.id, new Basemap({ id:b.id, title:b.title, baseLayers:[new TileLayer({ url:b.url })] })]));
+  $('basemapSel').innerHTML = BASEMAPS.map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join('');
+
+  const mapEl = document.querySelector('arcgis-map');
+  mapEl.basemap = basemaps.terrain;
+  mapEl.extent = new Extent({ xmin:63, ymin:5, xmax:98, ymax:42, spatialReference:{ wkid:4326 } });
+  await mapEl.viewOnReady();
+  const view = mapEl.view;
+  const BMAX = Object.fromEntries(BASEMAPS.map(b => [b.id, b.maxZoom]));
+  view.constraints = { minZoom:3, maxZoom:BMAX.terrain, snapToZoom:false };
+  view.popup.dockEnabled = false;
+  document.querySelector('arcgis-home').viewpoint = view.viewpoint.clone();
+  $('basemapSel').addEventListener('change', e => {
+    const id = e.target.value; mapEl.basemap = basemaps[id];
+    view.constraints = { ...view.constraints, maxZoom:BMAX[id] };
+    if (view.zoom > BMAX[id]) view.goTo({ zoom:BMAX[id] }, { animate:!reduceMotion }).catch(() => {});
+  });
+
+  // ---------- popups ----------
+  const LABEL = { map_label:'Name on source map', category:'Category', side:'Side in the war', side_basis:'Basis for side',
+    note:'Note', area_km2:'Area of generated cell (km²)' };
+  const fmt = (f, v) => f === 'area_km2' ? Number(v).toLocaleString('en-US') : v;
+  const pt = (key, title, fields) => ({
+    title, outFields:['*'],
+    content: ({ graphic }) => {
+      const a = graphic.attributes;
+      const rows = fields.filter(f => a[f] !== null && a[f] !== undefined && a[f] !== '')
+        .map(f => `<tr><th scope="row" style="text-align:left;padding:3px 10px 3px 0;vertical-align:top">${esc(LABEL[f] || f)}</th><td style="padding:3px 0">${esc(fmt(f, a[f]))}</td></tr>`).join('');
+      return `<table style="border-collapse:collapse;width:100%">${rows}</table><p style="margin:8px 0 0;font-size:12px">Location approximate. Areas are generated, not historical borders.<br>Layer: ${esc(LAYERS[key].title)} v${LAYERS[key].v}</p>`;
+    },
+  });
+
+  // ---------- layers ----------
+  const halo = { haloColor:'#ffffff', haloSize:1.5 };
+  const sourceLayer = new MediaLayer({
+    title: LAYERS.source.title, opacity: 1, visible: true,
+    source: [ new ImageElement({ image: DATA + LAYERS.source.file,
+      georeference: new ExtentAndRotationGeoreference({ extent: new Extent({ xmin:7157843.258, ymin:747546.227, xmax:10731198.912, ymax:4895048.441, spatialReference:{ wkid:102100 } }) }) }) ],
+  });
+  const areas = new GeoJSONLayer({ url:DATA + LAYERS.areas.file, title:LAYERS.areas.title, outFields:['*'], opacity:0.6,
+    renderer:{ type:'unique-value', field:'side', uniqueValueInfos: SIDES.map(s => ({ value:s.v, label:s.v,
+      symbol:{ type:'simple-fill', color:[...s.c, 0.75], outline:{ color:[40,40,40,0.9], width:0.7 } } })) },
+    labelsVisible:true,
+    labelingInfo:[{ labelExpressionInfo:{ expression:'$feature.name' }, labelPlacement:'always-horizontal', minScale:30000000,
+      symbol:{ type:'text', color:'#1d232a', ...halo, font:{ family:'Noto Sans', size:9, weight:'bold' } } }],
+    popupTemplate: pt('areas', '{name}', ['map_label','category','side','side_basis','note','area_km2']) });
+  const points = new GeoJSONLayer({ url:DATA + LAYERS.points.file, title:LAYERS.points.title, outFields:['*'],
+    renderer:{ type:'simple', symbol:{ type:'simple-marker', style:'circle', size:6, color:'#1d232a', outline:{ color:'#ffffff', width:1 } } },
+    popupTemplate: pt('points', '{name} (location)', ['map_label','category','side','side_basis','note']) });
+  mapEl.map.addMany([sourceLayer, areas, points]);
+  const L = { source:sourceLayer, areas, points };
+
+  // ---------- layer panel ----------
+  await Promise.all([areas.load(), points.load()]);
+  const all = (await areas.queryFeatures({ where:'1=1', outFields:['*'], returnGeometry:true })).features;
+  const bySide = Object.fromEntries(SIDES.map(s => [s.v, all.filter(g => g.attributes.side === s.v).length]));
+  const sw = {
+    areas:'<svg class="sw" aria-hidden="true"><rect width="13" height="16" fill="rgb(213,94,0)" fill-opacity=".6" stroke="#333"/><rect x="13" width="13" height="16" fill="rgb(0,158,115)" fill-opacity=".6" stroke="#333"/></svg>',
+    points:'<svg class="sw" aria-hidden="true"><circle cx="13" cy="8" r="4" fill="#1d232a" stroke="#fff"/></svg>',
+    source:'<svg class="sw" aria-hidden="true"><rect width="26" height="16" fill="#3f5a3a"/><rect y="9" width="26" height="7" fill="#123a6b"/></svg>',
+  };
+  function sideFilter() {
+    const on = SIDES.filter(s => $('chk_s_' + s.v.replace(/\W/g,'')).checked).map(s => `'${s.v}'`);
+    const where = on.length ? `side IN (${on.join(',')})` : '1=0';
+    areas.definitionExpression = where; points.definitionExpression = where;
+  }
+  function row(k, count) {
+    const d = document.createElement('div'); d.className = 'layer';
+    d.innerHTML = `<input type="checkbox" id="chk_${k}" ${L[k].visible ? 'checked' : ''}><label for="chk_${k}">${sw[k]}<span>${esc(LAYERS[k].title)}${count != null ? ` <span class="count">(${count})</span>` : ''}</span></label><span class="badge" title="Layer version">v${LAYERS[k].v}</span>`;
+    $('layers').appendChild(d);
+    d.querySelector('input').addEventListener('change', e => { L[k].visible = e.target.checked; });
+    if (k === 'areas') {
+      const s = document.createElement('div'); s.className = 'sub'; s.setAttribute('role','group'); s.setAttribute('aria-label','Show kingdoms by side in the war');
+      for (const sd of SIDES) {
+        const id = 'chk_s_' + sd.v.replace(/\W/g,'');
+        const w = document.createElement('div'); w.className = 'layer';
+        w.innerHTML = `<input type="checkbox" id="${id}" checked><label for="${id}"><svg class="sw" aria-hidden="true"><rect width="26" height="16" fill="rgb(${sd.c.join(',')})" fill-opacity=".75" stroke="#333"/></svg><span>${esc(sd.v)} <span class="count">(${bySide[sd.v]})</span></span></label>`;
+        w.querySelector('input').addEventListener('change', sideFilter);
+        s.appendChild(w);
+      }
+      $('layers').appendChild(s);
+      addSlider('areas', 'Areas opacity');
+    }
+    if (k === 'source') addSlider('source', 'Source map opacity');
+  }
+  function addSlider(k, text) {
+    const s = document.createElement('div'); s.className = 'slider';
+    const v = Math.round(L[k].opacity * 100);
+    s.innerHTML = `<label for="op_${k}">${esc(text)}: <span id="opv_${k}">${v}</span>%</label><input type="range" id="op_${k}" min="0" max="100" step="5" value="${v}">`;
+    s.querySelector('input').addEventListener('input', e => { L[k].opacity = e.target.value / 100; $('opv_' + k).textContent = e.target.value; });
+    $('layers').appendChild(s);
+  }
+  row('areas', all.length);
+  row('points', await points.queryFeatureCount());
+  row('source', null);
+
+  // ---------- kingdom finder ----------
+  const list = all.slice().sort((a, b) => a.attributes.name.localeCompare(b.attributes.name));
+  function renderList(q) {
+    q = (q || '').toLowerCase(); const el = $('klist'); el.innerHTML = '';
+    for (const g of list) {
+      const a = g.attributes;
+      if (q && !a.name.toLowerCase().includes(q) && !(a.map_label || '').toLowerCase().includes(q)) continue;
+      const b = document.createElement('button');
+      b.innerHTML = `${esc(a.name)} <small>– ${esc(a.side)}</small>`;
+      b.addEventListener('click', async () => {
+        if (!areas.visible) { areas.visible = true; $('chk_areas').checked = true; }
+        if (innerWidth <= 760) togglePanel(false);
+        await view.goTo({ target:g.geometry }, { animate:!reduceMotion }).catch(() => {});
+        view.openPopup({ features:[g], location:g.geometry.centroid ?? g.geometry.extent.center });
+      });
+      el.appendChild(b);
+    }
+  }
+  $('q').addEventListener('input', e => renderList(e.target.value));
+  renderList('');
+  status('');
+}
+
+start().catch(err => {
+  console.error(err);
+  status(`<b>The map could not load.</b><br>${esc(err.message)}<br><br>This page needs <b>js.arcgis.com</b>, <b>services.arcgisonline.com</b> and <b>jsawle.github.io</b>. If your school filters web sites, ask for these to be allowed. Otherwise, check your connection, then try again.`);
+});
+</script>
+</body>
+</html>
