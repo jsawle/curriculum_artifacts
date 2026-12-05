@@ -117,7 +117,7 @@
       <li><b>Georeferencing.</b> The source map was fitted to the Natural Earth coastline with a 2nd-order polynomial, by matching its land and sea to the real coastline. Three lakes (Siling Co, Nam Co and Kayrakkum) were added as control points for the north. They fit to within about 0.13° (about 14 km). The rivers drawn on the source map differ from the real rivers by up to about 1° in places. That comes from the source map's drafting, not from the fit.</li>
       <li><b>Kingdom locations.</b> One point at the centre of each kingdom name on the source map (100 names). Dwaraka sits in the sea because that is where its name is placed.</li>
       <li><b>Kingdom areas.</b> Voronoi cells: every place is given to the nearest kingdom location. The cells are clipped to land and to the source map's extent, and capped at 400 km from each location so that remote cells do not spread across Tibet and Central Asia. The cap is a choice made for this map and changes the areas. Areas are geodesic (km²) and only describe these cells.</li>
-      <li><b>Fuzzy borders.</b> The kingdom areas are drawn with a blur effect whose strength in screen pixels is worked out for each zoom level from the chosen width in km, so the fuzzy band stays about the same width on the ground as you zoom. Names are drawn by a separate layer so they stay sharp. The blur is only how the areas are drawn; the stored polygons and areas are unchanged.</li>
+      <li><b>Fuzzy borders.</b> The kingdom areas are drawn with a blur effect whose strength in screen pixels is worked out for each zoom level from the chosen width in km, so the fuzzy band stays about the same width on the ground as you zoom (with a minimum, so it still shows when zoomed out). Soft, lightly blurred dividing lines keep kingdoms on the same side apart. Names are drawn by a separate layer so they stay sharp. The blur is only how the areas are drawn; the stored polygons and areas are unchanged.</li>
       <li><b>Side in the war</b> follows Jijith Nadumuri Ravi (2020). 38 kingdoms are named there. 53 more are covered only by his general statement that almost all other kingdoms sided with the Kauravas; the popup says so under “Basis for side”. 9 are not covered: the two Kurus (home of both parties) and the mythical peoples apart from the rakshasas.</li>
     </ul>
     <h3>Known limitations</h3>
@@ -142,14 +142,14 @@
 <script type="module">
 /* Versions: app + one version per layer ("model"). Bump a layer's version when
    its data or data handling changes, and the app version every release. */
-const APP_VERSION = '1.1.0-lab';
+const APP_VERSION = '1.1.1-lab';
 const SDK_VERSION = '5.1';
 const DATA = 'data/mahabharata-kingdoms/';
 const LAYERS = {
   areas:  { title:'Kingdom areas (generated)',  v:'1.0', file:'kingdom_areas.geojson',     what:'100 Voronoi cells around the kingdom locations, clipped to land and the source map extent, capped at 400 km; geodesic area in km²; side in the war' },
   points: { title:'Kingdom locations',          v:'1.0', file:'kingdom_locations.geojson', what:'100 points at the kingdom names on the source map, with category and side in the war' },
-  search: { title:'Search bar',                 v:'1.0', file:'', what:'Finds kingdoms by name (also the name as written on the source map), then modern places from the Esri World Geocoder so you can see which kingdom area a place falls in' },
-  fuzzy:  { title:'Fuzzy borders (display)',    v:'1.0', file:'', what:'Blurs the kingdom areas by a set distance on the ground (default about 40 km) at every zoom level, so neighbouring areas fade into each other. Display only: the data and areas are unchanged' },
+  search: { title:'Search bar',                 v:'1.1', file:'', what:'Finds kingdoms by name (also the name as written on the source map), then modern places from the Esri World Geocoder so you can see which kingdom area a place falls in. v1.1: kingdoms are listed first, and place search is limited to South and Central Asia' },
+  fuzzy:  { title:'Fuzzy borders (display)',    v:'1.1', file:'', what:'Blurs the kingdom areas by a set distance on the ground (default about 40 km) at every zoom level, so neighbouring areas fade into each other. v1.1: adds soft, blurred dividing lines so kingdoms on the same side stay distinct, and a minimum blur so the effect shows when zoomed out. Display only: the data and areas are unchanged' },
   source: { title:'Source map (Epic India)',    v:'1.0', file:'epic-india-source-map-3857.jpg', what:'Jijith Nadumuri Ravi\'s map, georeferenced with a 2nd-order polynomial fitted to the Natural Earth coastline, resampled to Web Mercator' },
 };
 // Okabe-Ito colours: distinguishable with the common forms of colour blindness.
@@ -244,11 +244,16 @@ async function start() {
     const steps = [];
     for (let z = 3; z <= 12; z++) {
       const mPerPx = 156543.034 / 2 ** z * COSLAT;
-      const px = Math.min(80, Math.max(1, (km * 1000) / mPerPx / 2)); // CSS blur radius is about half the visible fade width
+      const px = Math.min(80, Math.max(2.5, (km * 1000) / mPerPx / 2)); // CSS blur radius is about half the visible fade width
       steps.push({ scale: 591657527.591555 / 2 ** z, value: `blur(${px.toFixed(1)}px)` });
     }
     return steps;
   }
+  // Dividing lines: a lighter blur, so the line stays visible but has no hard edge
+  const lineEffect = km => blurEffect(km).map(st => {
+    const px = parseFloat(st.value.slice(5));
+    return { scale: st.scale, value: `blur(${Math.min(4, Math.max(1.2, px * 0.35)).toFixed(1)}px)` };
+  });
   const sourceLayer = new MediaLayer({
     title: LAYERS.source.title, opacity: 1, visible: true,
     source: [ new ImageElement({ image: DATA + LAYERS.source.file,
@@ -262,6 +267,9 @@ async function start() {
   const points = new GeoJSONLayer({ url:DATA + LAYERS.points.file, title:LAYERS.points.title, outFields:['*'],
     renderer:{ type:'simple', symbol:{ type:'simple-marker', style:'circle', size:6, color:'#1d232a', outline:{ color:'#ffffff', width:1 } } },
     popupTemplate: pt('points', '{name} (location)', ['map_label','category','side','side_basis','note']) });
+  // Soft dividing lines between kingdoms (fuzzy mode only)
+  const borders = new GeoJSONLayer({ url:DATA + LAYERS.areas.file, title:'Kingdom dividing lines', listMode:'hide', popupEnabled:false,
+    renderer:{ type:'simple', symbol:{ type:'simple-fill', color:[0,0,0,0], outline:{ color:[45,45,45,0.55], width:2.2 } } } });
   // Names in their own layer, so the blur does not touch them
   const names = new GeoJSONLayer({ url:DATA + LAYERS.points.file, title:'Kingdom names', outFields:['name'], listMode:'hide', popupEnabled:false,
     renderer:{ type:'simple', symbol:{ type:'simple-marker', size:0, color:[0,0,0,0], outline:null } },
@@ -269,7 +277,7 @@ async function start() {
     labelingInfo:[{ labelExpressionInfo:{ expression:'$feature.name' }, labelPlacement:'above-center', minScale:30000000,
       symbol:{ type:'text', color:'#1d232a', ...halo, font:{ family:'Noto Sans', size:9, weight:'bold' } } }] });
   areas.effect = blurEffect(40);
-  mapEl.map.addMany([sourceLayer, areas, points, names]);
+  mapEl.map.addMany([sourceLayer, areas, borders, points, names]);
   const L = { source:sourceLayer, areas, points };
 
   // ---------- layer panel ----------
@@ -284,13 +292,13 @@ async function start() {
   function sideFilter() {
     const on = SIDES.filter(s => $('chk_s_' + s.v.replace(/\W/g,'')).checked).map(s => `'${s.v}'`);
     const where = on.length ? `side IN (${on.join(',')})` : '1=0';
-    areas.definitionExpression = where; points.definitionExpression = where; names.definitionExpression = where;
+    areas.definitionExpression = where; points.definitionExpression = where; names.definitionExpression = where; borders.definitionExpression = where;
   }
   function row(k, count) {
     const d = document.createElement('div'); d.className = 'layer';
     d.innerHTML = `<input type="checkbox" id="chk_${k}" ${L[k].visible ? 'checked' : ''}><label for="chk_${k}">${sw[k]}<span>${esc(LAYERS[k].title)}${count != null ? ` <span class="count">(${count})</span>` : ''}</span></label><span class="badge" title="Layer version">v${LAYERS[k].v}</span>`;
     $('layers').appendChild(d);
-    d.querySelector('input').addEventListener('change', e => { L[k].visible = e.target.checked; });
+    d.querySelector('input').addEventListener('change', e => { L[k].visible = e.target.checked; if (k === 'areas') borders.visible = e.target.checked && $('b_fuzzy').checked; });
     if (k === 'areas') {
       const s = document.createElement('div'); s.className = 'sub'; s.setAttribute('role','group'); s.setAttribute('aria-label','Show kingdoms by side in the war');
       for (const sd of SIDES) {
@@ -318,6 +326,8 @@ async function start() {
     $('fuzz').disabled = !fuzzy; $('fuzzWrap').style.opacity = fuzzy ? 1 : 0.5;
     areas.renderer = sideRenderer(fuzzy);
     areas.effect = fuzzy ? blurEffect(km) : null;
+    borders.visible = fuzzy && areas.visible;
+    borders.effect = fuzzy ? lineEffect(km) : null;
   }
   document.querySelectorAll('input[name=bstyle]').forEach(r => r.addEventListener('change', setBorders));
   $('fuzz').addEventListener('input', setBorders);
@@ -326,10 +336,17 @@ async function start() {
   const searchEl = $('search');
   await searchEl.componentOnReady?.();
   searchEl.allPlaceholder = 'Kingdom or place, e.g. Kasi or Delhi';
-  searchEl.includeDefaultSources = true;   // keeps the Esri World Geocoder for modern places, after the kingdoms
-  searchEl.sources = [{ layer:areas, name:'Kingdoms', placeholder:'Kingdom, e.g. Kasi', searchFields:['name','map_label'],
-    displayField:'name', suggestionTemplate:'{name} ({side})', exactMatch:false, outFields:['*'], maxSuggestions:8,
-    minSuggestCharacters:1, zoomScale:9000000 }];
+  // Kingdoms first, then modern places from the Esri World Geocoder, limited to this part of the world
+  const region = new Extent({ xmin:55, ymin:0, xmax:105, ymax:45, spatialReference:{ wkid:4326 } });
+  searchEl.includeDefaultSourcesDisabled = true;   // drop the built-in world geocoder; ours below is region-limited
+  searchEl.sources = [
+    { layer:areas, name:'Kingdoms', placeholder:'Kingdom, e.g. Kasi', searchFields:['name','map_label'],
+      displayField:'name', suggestionTemplate:'{name} ({side})', exactMatch:false, outFields:['*'], maxSuggestions:8,
+      minSuggestCharacters:1, zoomScale:9000000 },
+    { url:'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer', name:'Modern places', placeholder:'Modern place, e.g. Delhi',
+      singleLineFieldName:'SingleLine', outFields:['Addr_type'], maxSuggestions:5, minSuggestCharacters:3, zoomScale:4000000,
+      filter:{ geometry:region } },
+  ];
   row('areas', all.length);
   row('points', await points.queryFeatureCount());
   row('source', null);
