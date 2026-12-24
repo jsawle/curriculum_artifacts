@@ -1,0 +1,28 @@
+name: Helene checks
+# Runs the real model code from helene-2024.html, and the saved data, against rules that must always hold.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - helene-2024.html
+      - data/helene-*.json
+      - tests/helene/**
+      - .github/workflows/helene-checks.yml
+  push:
+    branches: [main]
+    paths:
+      - helene-2024.html
+      - data/helene-*.json
+      - tests/helene/**
+      - .github/workflows/helene-checks.yml
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test --test-reporter=spec tests/helene/helene.test.js
