@@ -465,8 +465,8 @@
 <script type="module">
 /* Hurricane Helene 2024 case study. App version and per-model versions below;
    bump a model's number when its maths or data handling changes, and the app version on every release. */
-const APP_VERSION = "0.66";
-const APP_DATE = "7 October 2026";
+const APP_VERSION = "0.67";
+const APP_DATE = "24 December 2026";
 const MODELS = [
   ["Storm track and clouds", "0.2", "NHC best track, 6-hourly, joined by straight lines; cloud spiral is a drawing sized to Helene's wind field, turning anticlockwise with bands that trail the spin"],
   ["Moisture stream sketch", "0.1", "350 streaks along a curved band from 320 km east of Helene's centre to the Blue Ridge (35.55°N, 82.3°W), bowed 260 km east, 140 km wide narrowing to 60 km; from 25 Sep 00 UTC (fading in over 3 h), fading out as Helene passes 32.5–34°N; lifted and turned blue by the same rules as the storm winds"],
@@ -476,7 +476,7 @@ const MODELS = [
   ["Rain so far", "0.6", "Every step shows rain so far, redrawn each hour as the clock runs (0.5 showed a fixed storm total in steps 5–8; step 5 now builds up with the rivers, step 6 keeps step 5's last moment, step 7 replays from Thursday). Two image layers drawn in turn, so the old image stays until the new one has drawn. Colours can be previewed with ?rain=purple or ?rain=sunset. Read from a saved copy of the NOAA data in the repo (data/helene-rain.json, made by a GitHub Action), with the live service as a fallback. Fades out over the outer ~30 km of the study area. NOAA MRMS hourly radar totals since 24 Sep 12:00 UTC at 312 places (185 in the study area), spread to a 0.0125° grid by inverse-distance weighting (6 nearest within 40 km); southern Appalachians only"],
   ["Steep ground", "0.4", "Each cell drawn as a solid 4 × 4-pixel block with a thin bright amber edge and see-through amber inside (0.3 drew one pixel per cell, which the map blurred into faint smudges). Elevation at ~300 m detail (was ~150 m, a quarter of the downloads); measured from step 3 onwards, not at start-up. Slope sampled every 0.0125° (about 1.2 km), central differences across ~2.5 km"],
   ["Where it lined up", "0.7", "Factor 3 shows the Blue Ridge escarpment (dashed line) over the rain; steep ground (amber) now first appears with factor 4, steep slopes, so each factor matches its layer. 0.6: the conclusion sets the clock back to noon Thu 26 Sep and shows Helene over the sea temperature map, with simpler wording. 0.5: shorter: six cards (was seven). Heavy rain on steep ground is no longer drawn; it is only counted (Test it and the summary card). Factor 3 (steep ground, final frame) is now the pause at the end of the timeline, which can switch layers; replaying the step or dragging the timeline back restores its starting layers. 0.4: the clock slows over the 4 hours before 9 am Fri 27 Sep (to 15% of normal speed) and stops there, with Helene beside the Blue Ridge; the camera glides from the Gulf view from 6 pm Thu and arrives as the clock stops; ends 8 pm Fri (under 0.2 in fell anywhere in the study area afterwards); final frame zoom 8.95 centred on 35.64°N, 82.22°W; the summary quotes the Test it result with how many times as crowded landslides were (landslides per km² there ÷ across the study area); climate conclusion over the whole track. Grid cells split by total rain (24–28 Sep) and steepness thresholds; landslides counted per cell; density per 100 km²"],
-  ["River gauges", "0.6", "In step 5's close-up, the French Broad at Asheville and Swannanoa at Biltmore gauges get a two-line label above the column (river and water level, new record once broken), one label at the Biltmore disc's left edge names the white discs, and Asheville is named; other place and gauge names are hidden while these show. Columns scaled to each river's highest stage before Helene (that stage = 2,500 m), so one see-through white disc marks the old record at the same height everywhere; the red major-flood ring is gone (the column colour already shows flood category, now in the map key). USGS approved 15-minute stage and flow from a saved copy (data/helene-rivers.json) replace NOAA's provisional stage where available (fills the Blantyre gap; Asheville peak 24.82 ft); NWS flood levels and the highest stage before 2024 still from the NOAA snapshot (data/helene-gauges.json, live fallback). Flow chart: peak and the highest flow before Helene from the USGS annual peak-flow file; USGS estimated values dashed. Loaded at step 5 or 7; 1 ft drawn as 120 m"],
+  ["River gauges", "0.7", "NOAA's no-data code (-999999) is ignored, so a gap in its Blantyre readings shows as no reading if the approved USGS values cannot be loaded. 0.6: in step 5's close-up, the French Broad at Asheville and Swannanoa at Biltmore gauges get a two-line label above the column (river and water level, new record once broken), one label at the Biltmore disc's left edge names the white discs, and Asheville is named; other place and gauge names are hidden while these show. Columns scaled to each river's highest stage before Helene (that stage = 2,500 m), so one see-through white disc marks the old record at the same height everywhere; the red major-flood ring is gone (the column colour already shows flood category, now in the map key). USGS approved 15-minute stage and flow from a saved copy (data/helene-rivers.json) replace NOAA's provisional stage where available (fills the Blantyre gap; Asheville peak 24.82 ft); NWS flood levels and the highest stage before 2024 still from the NOAA snapshot (data/helene-gauges.json, live fallback). Flow chart: peak and the highest flow before Helene from the USGS annual peak-flow file; USGS estimated values dashed. Loaded at step 5 or 7; 1 ft drawn as 120 m"],
   ["Rivers", "0.4", "19 rivers from NHDPlus V2.1 (Esri-hosted), chained upstream to downstream, from a box 83.8°W–81.2°W, 34.85°N–36.5°N so they reach a lake or confluence; small rivers (South Toe, North Toe, Cane, Ivy, Hominy, Swannanoa) from stream order 3, others from 4; rivers stop where they enter a reservoir outside the study area. Width from measured USGS flow at the nearest gauge on the same river, shared by the ratio of NHDPlus mean annual flows where that ratio is 1/3 to 3; width = 1 + 0.9 × √(flow / 1,000 cfs) px, up to 12 px; one solid line, no dark edge (the edge flickered against the river line). Stretches with no such gauge: grey dashed, steady arrows (direction only). White chevrons, arms about 9 px on screen, about 80 px apart (fewer when zoomed out, none beyond ~1.2 km per pixel), speed 0.5 + 2.4 × log10(1 + flow ÷ mean annual flow) km/s of animation (a drawing, not water speed); points every 350 m, 30 m above the terrain. Loaded at step 5"],
   ["Landslides and slope test", "0.1", "USGS preliminary inventory; aspect from Esri World Elevation at ~40 m, ±60 m differences, slopes under 8° left out"],
   ["Sea temperature", "0.1", "Step 7's conclusion only: NASA GIBS WMTS tiles (Web Mercator, levels 0–7, PNG) of GHRSST Level 4 MUR v4.1 daily sea surface temperature for 25 Sep 2024, the day before Helene crossed the Gulf; NASA's colour scale; 75% opacity; under the storm and track. Public, no key"],
@@ -1240,6 +1240,7 @@ const GAUGES = [
 ];
 const FT_M = 120, REC_H = 2500;   // every column is scaled so the river's record before Helene is 2,500 m up: the same height for every gauge
 const colH = (g, s) => g.rec ? s / g.rec * REC_H : s * FT_M;
+const goodStage = (v) => v != null && v > -999;   // NOAA marks a missing reading with -999999
 const gauges = new Map();
 let selGauge = "03451500", gaugeLabels = null, recordLayer = null;
 const gaugeLayer = new GraphicsLayer({ title: "River gauges", elevationInfo: { mode: "relative-to-ground" }, visible: false });
@@ -1249,7 +1250,7 @@ async function gaugeSeries() {
   try {
     const r = await fetch("data/helene-gauges.json"); if (!r.ok) throw new Error(r.status);
     const j = await r.json(); if (j.t0 !== T0) throw new Error("snapshot does not match this page");
-    return j.gauges.map(g => ({ ...g, name: cleanName(g.name), t: g.t.map(m => j.t0 + m * 60000) }));
+    return j.gauges.map(g => { const ok = g.s.map(goodStage); return { ...g, name: cleanName(g.name), t: g.t.filter((_, k) => ok[k]).map(m => j.t0 + m * 60000), s: g.s.filter(goodStage) }; });
   } catch (e) { console.warn("Gauge snapshot unavailable, loading live from NOAA", e); }
   if (!locations) await loadLocations();
   const ids = GAUGES.map(g => `'${g[0]}'`).join(",");
@@ -1261,10 +1262,10 @@ async function gaugeSeries() {
   const out = [];
   for (const [id] of GAUGES) {
     const loc = locations.get(id); if (!loc) continue;
-    const rows = obs.filter(r => r.id === id && r.stage != null).sort((a, b) => a.datetime - b.datetime);
+    const rows = obs.filter(r => r.id === id && goodStage(r.stage)).sort((a, b) => a.datetime - b.datetime);
     if (!rows.length) continue;
     const thr = (k) => { const r = obs.find(o => o.id === id && o[k] != null); return r ? r[k] : null; };
-    const before = hist.filter(h => h.id === id && h.datetime < Date.UTC(2024, 8, 1) && h.stage != null).sort((a, b) => b.stage - a.stage)[0];
+    const before = hist.filter(h => h.id === id && h.datetime < Date.UTC(2024, 8, 1) && goodStage(h.stage)).sort((a, b) => b.stage - a.stage)[0];
     out.push({ id, name: cleanName(loc.name), lat: loc.latitude, lon: loc.longitude, t: rows.map(r => r.datetime), s: rows.map(r => r.stage),
       minor: thr("minor"), moderate: thr("moderate"), major: thr("major"), rec: before ? before.stage : null, recYear: before ? new Date(before.datetime).getUTCFullYear() : null });
   }

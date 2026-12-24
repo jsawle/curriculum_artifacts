@@ -21,6 +21,9 @@ HR = 3600_000
 GAUGES = ["03439000", "03443000", "03446000", "03447687", "03451000", "03451500",
           "03453000", "03455000", "03461500", "03465500", "02137727"]
 
+def good_stage(v):   # NOAA marks a missing reading with -999999
+    return v is not None and v > -999
+
 def sql_time(ms):
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -91,11 +94,11 @@ def main():
     gauges = []
     for gid in GAUGES:
         loc = locs.get(gid)
-        rs = sorted([o for o in obs if o["id"] == gid and o["stage"] is not None], key=lambda o: o["datetime"])
+        rs = sorted([o for o in obs if o["id"] == gid and good_stage(o["stage"])], key=lambda o: o["datetime"])
         if not loc or not rs:
             continue
         thr = lambda k: next((o[k] for o in obs if o["id"] == gid and o[k] is not None), None)
-        before = sorted([x for x in hist if x["id"] == gid and x["datetime"] < cutoff and x["stage"] is not None], key=lambda x: -x["stage"])
+        before = sorted([x for x in hist if x["id"] == gid and x["datetime"] < cutoff and good_stage(x["stage"])], key=lambda x: -x["stage"])
         gauges.append({"id": gid, "name": loc["name"], "lat": round(loc["latitude"], 5), "lon": round(loc["longitude"], 5),
                        "minor": thr("minor"), "moderate": thr("moderate"), "major": thr("major"),
                        "rec": before[0]["stage"] if before else None,
