@@ -15,7 +15,7 @@ const SECTIONS = [   // [from (included), up to (left out)]
   ["const offset =", "\n"],
   ["const RM_KM =", "const COMPASS ="],                                    // storm winds
   ["let dataSource =", "// ---------- layer: river gauges ----------"],    // rain loading and the study grid (G)
-  ["const FT_M =", "const gauges = new Map();"],
+  ["const FT_M =", "const gauges = new Map();"],   // includes goodStage
   ["async function gaugeSeries()", "let gaugesPromise ="],
   ["function stageAt(", "let labelEdits ="],
   ["function qAt(", "function data_()"]                                    // river flow
@@ -30,7 +30,8 @@ function cut(src, from, to) {
 }
 
 // ground(lat, lon) gives the height in metres used in place of Esri World Elevation
-function loadApp({ ground = () => 0 } = {}) {
+// files replaces a saved data file, by name
+function loadApp({ ground = () => 0, files = {} } = {}) {
   const src = fs.readFileSync(PAGE, "utf8");
   const code = SECTIONS.map(([a, b]) => cut(src, a, b)).join("\n");
   class Any { constructor(o) { Object.assign(this, o); } }
@@ -45,7 +46,7 @@ function loadApp({ ground = () => 0 } = {}) {
     avail: {}, syncLegend() {}, applyVis() {}, slopeReady() {}, setStatus() {}, rainTotalNow: () => false,
     NOAA: "", locations: null, queryPaged: () => { throw new Error("the checks never use live services"); },
     console: { ...console, warn(...a) { throw new Error("page warning: " + a.join(" ")); } },
-    fetch: async (u) => ({ ok: true, json: async () => readJSON(path.basename(u)) }),
+    fetch: async (u) => ({ ok: true, json: async () => files[path.basename(u)] || readJSON(path.basename(u)) }),
     gq: new Map()
   };
   const names = Object.keys(env);

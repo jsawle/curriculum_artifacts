@@ -162,10 +162,15 @@ test("gauges: a reading is never shown from the future, or more than 45 minutes 
   const g = { t: [0, 15, 30, 200].map(m => m * 60000), s: [1, 2, 3, 4] }, at = (m) => A.stageAt(g, m * 60000);
   assert.deepEqual([-1, 0, 14, 15, 75, 76, 199, 200].map(at), [null, 1, 1, 2, 3, null, null, 4]);
 });
-// TODO, not a failure yet: NOAA's "no data" code (-999999) is saved as 19 real readings at Blantyre. The page normally replaces
-// NOAA's stage with the USGS approved values, so students only meet it if helene-rivers.json does not load. Remove "todo" once fixed.
-test("gauges: no impossible river levels in the saved NOAA copy", { todo: "Blantyre holds NOAA's no-data code, -999999" }, () => {
+test("gauges: no impossible river levels in the saved NOAA copy", () => {
   for (const g of stages.gauges) { const bad = g.s.filter(v => !(v > -20 && v < 100)); assert.equal(bad.length, 0, `${g.name}: ${bad.length} readings such as ${bad[0]} ft`); }
+});
+
+test("gauges: the page ignores NOAA's no-data code (-999999) and shows no reading instead", async () => {
+  const g = { ...stages.gauges[0], t: [0, 15, 30, 90, 105], s: [5, 6, -999999, -999999, 7] };
+  const [out] = await loadApp({ files: { "helene-gauges.json": { t0: A.T0, gauges: [g] } } }).gaugeSeries();
+  assert.deepEqual(out.s, [5, 6, 7]); assert.deepEqual(out.t.map(t => (t - A.T0) / 60000), [0, 15, 105]);
+  assert.equal(A.stageAt(out, A.T0 + 90 * 60000), null);
 });
 
 // ---------- the story against the data ----------
